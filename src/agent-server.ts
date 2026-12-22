@@ -24,9 +24,16 @@ const AGENT_PORT = Number(process.env.AGENT_PORT ?? 3005);
 const BACKEND_URL = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? 'llama3:70b';
 
-// Resolve the @waelio/agent package directory (CJS context — require is available)
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const agentDir: string = path.dirname(require.resolve('@waelio/agent/package.json'));
+// Resolve optional @waelio/agent package directory safely
+function resolveAgentDir(): string | null {
+  try {
+    return path.dirname(require.resolve('@waelio/agent/package.json'));
+  } catch {
+    return null;
+  }
+}
+
+const agentDir: string | null = resolveAgentDir();
 
 // ── Mime types for static serving ──────────────────────────────
 const MIME: Readonly<Record<string, string>> = {
@@ -200,6 +207,16 @@ function handleCreateSession(_req: http.IncomingMessage, res: http.ServerRespons
 
 // ── Static file server for @waelio/agent ──────────────────────
 function serveStatic(req: http.IncomingMessage, res: http.ServerResponse): void {
+  if (!agentDir) {
+    res.writeHead(503, { 'Content-Type': 'application/json', ...CORS_HEADERS });
+    res.end(
+      JSON.stringify({
+        error: '@waelio/agent is not installed. Run `npm install @waelio/agent` to serve the Agent PWA UI.',
+      })
+    );
+    return;
+  }
+
   let filePath = (req.url ?? '/').split('?')[0];
   if (filePath === '/' || filePath === '/social') filePath = '/index.html';
 
@@ -259,8 +276,10 @@ export const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 
-server.listen(AGENT_PORT, () => {
-  console.log(`@waelio/agent PWA serving at http://localhost:${AGENT_PORT}`);
-  console.log(`Proxying AI requests to Ollama at ${BACKEND_URL}`);
-  console.log(`Default model: ${OLLAMA_MODEL}`);
-});
+if (require.main === module) {
+  server.listen(AGENT_PORT, () => {
+    console.log(`@waelio/agent PWA serving at http://localhost:${AGENT_PORT}`);
+    console.log(`Proxying AI requests to Ollama at ${BACKEND_URL}`);
+    console.log(`Default model: ${OLLAMA_MODEL}`);
+  });
+}

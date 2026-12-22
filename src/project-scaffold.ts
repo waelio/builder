@@ -4,7 +4,6 @@ import path from 'node:path';
 export const REQUIRED_PROJECT_FILES: string[] = [
   'ABOUT',
   'CONTACT',
-  'about',
   'CASL.AUTH',
   'MONGODB',
   'ORM',
@@ -117,6 +116,13 @@ export function scaffoldProject(
 
   if (!fs.existsSync(projectDir)) {
     fs.cpSync(TEMPLATE_DIR, projectDir, { recursive: true });
+    const readmePath = path.join(projectDir, 'README.md');
+    if (fs.existsSync(readmePath)) {
+      const rendered = fs
+        .readFileSync(readmePath, 'utf8')
+        .replace(/\{\{project-name\}\}/g, sanitized);
+      fs.writeFileSync(readmePath, rendered, 'utf8');
+    }
   }
 
   // Generate gent.md

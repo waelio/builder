@@ -1,74 +1,67 @@
-# @waelio/builder — Continuity & Operations Runbook
+# @waelio/builder — Operations & Troubleshooting Runbook
 
-> If Wael is unavailable, this document tells anyone (or any AI agent) how to
-> keep the system running, recover from failures, and continue development.
+## 1. Quick Diagnostics
 
-## 1. System Overview
-
-The builder is a **self-hosted development platform** with 6 services:
-
-| Service | Port | What It Does |
-|---------|------|--------------|
-| Builder | 3000 | Project scaffold engine + ready-site host + AI API |
-| Nest    | 3001 | NestJS readysite |
-| Next    | 3002 | Next.js readysite |
-| Nuxt    | 3003 | Nuxt readysite |
-| Nitro   | 3004 | Nitro readysite |
-| Agent   | 3005 | @waelio/agent PWA (chat UI → Ollama) |
-| PHP     | 8000 | Laravel (Docker) |
-
-All Node services run locally. AI is powered by **Ollama** on `localhost:11434`.
-
-## 2. How to Start Everything
+Run the built-in health check before starting services:
 
 ```bash
-cd /Users/waelio/Code/GitHub/waelio/builder
-
-# 1. Builder (must be first — other services don't depend on it but it's the hub)
-OLLAMA_MODEL=qwen3:8b PORT=3000 pnpm run dev
-
-# 2. Readysites (each in a separate terminal)
-cd readysites/nest  && PORT=3001 pnpm run start:dev
-cd readysites/next  && npx next dev -p 3002
-cd readysites/nuxt  && npx nuxt dev --port 3003
-cd readysites/nitro && npx nitro dev --port 3004
-
-# 3. Agent PWA
-AGENT_PORT=3005 node waelio-agent-server.js
-
-# 4. PHP (Docker, optional)
-cd readysites/php/agent-app && docker compose up -d
+npx -y @waelio/builder doctor
 ```
 
-## 3. How to Stop Everything
+This verifies Node.js (>= 20), tests connectivity to your configured local LLM backend (`OLLAMA_URL` or `OPENAI_BASE_URL`), confirms whether the default model is installed, and prints a ready-to-paste MCP config.
+
+## 2. Starting Services
+
+### Local LLM Backend
 
 ```bash
-# Kill all Node dev servers
-pkill -f "tsx watch"
-pkill -f "nest start"
-pkill -f "next dev"
-pkill -f "nuxt dev"
-pkill -f "nitro dev"
-pkill -f "waelio-agent-server"
+# Option A: Ollama (with GPU acceleration)
+OLLAMA_NUM_GPU=1 ollama serve
+ollama pull qwen3:8b
 
-# Stop Docker
-cd readysites/php/agent-app && docker compose down
+# Option B: LM Studio / llama.cpp / vLLM (OpenAI-compatible)
+export OPENAI_BASE_URL=http://127.0.0.1:1234/v1
+export LLM_MODEL=qwen2.5-coder-7b-instruct
 ```
 
-## 4. AI API (No Code Knowledge Needed)
-
-Anyone can use the AI through simple HTTP calls:
+### MCP Server
 
 ```bash
+# Stdio transport (launched automatically by Cursor / Claude Desktop / VS Code)
+pnpm mcp
+
+# Persistent Streamable HTTP daemon
+WAELIO_MCP_PORT=57842 pnpm mcp:http
+curl http://127.0.0.1:57842/health?check=1
+```
+
+### HTTP AI & Blueprint Server
+
+```bash
+PORT=3000 pnpm dev
+```
+
+### Local Coding Agent
+
+```bash
+pnpm cli code --interactive
+```
+
+## 3. HTTP API Quick Reference
+
+```bash
+# List available models
+curl http://localhost:3000/ai/models
+
 # Ask a question
 curl -X POST http://localhost:3000/ai/ask \
   -H 'Content-Type: application/json' \
-  -d '{"question": "How do I deploy a Nuxt app?", "model": "qwen3:8b"}'
+  -d '{"question": "How do I structure an Express middleware?"}'
 
 # Generate code
 curl -X POST http://localhost:3000/ai/generate \
   -H 'Content-Type: application/json' \
-  -d '{"description": "A REST API endpoint for user registration", "language": "typescript"}'
+  -d '{"description": "A rate limiter middleware", "language": "typescript"}'
 
 # Review code
 curl -X POST http://localhost:3000/ai/review \
@@ -78,51 +71,25 @@ curl -X POST http://localhost:3000/ai/review \
 # Plan a project
 curl -X POST http://localhost:3000/ai/plan \
   -H 'Content-Type: application/json' \
-  -d '{"description": "E-commerce site with user auth and payment processing"}'
-
-# List available models
-curl http://localhost:3000/ai/models
+  -d '{"description": "REST API with JWT auth and SQLite"}'
 ```
 
-Or open http://localhost:3005 in a browser to chat with the AI directly.
+## 4. Troubleshooting
 
-## 5. Scaffold a New Project
+| Problem | Fix |
+| --- | --- |
+| `Ollama unreachable` | Start Ollama (`ollama serve`) and verify `curl http://127.0.0.1:11434/api/tags` |
+| `model not found` | Pull the configured model (`ollama pull qwen3:8b`) or set `OLLAMA_MODEL` / `LLM_MODEL` |
+| Using LM Studio / llama.cpp | Set `OPENAI_BASE_URL=http://127.0.0.1:1234/v1` and `LLM_MODEL=<loaded-model-id>` |
+| Port already in use | Check `lsof -i :57842` (or `:3000`) or override with `--port` |
+| Slow first response | First inference loads weights into RAM/VRAM; increase `LLM_TIMEOUT_MS` on CPU-only machines |
+| `@waelio/agent is not installed` | Install the optional peer dependency (`pnpm add @waelio/agent`) if you need the Agent PWA |
+
+## 5. Verification & Release Checklist
 
 ```bash
-curl -X POST http://localhost:3000/webhooks/blueprints \
-  -H 'Content-Type: application/json' \
-  -d '{"projects": [{"name": "my-new-app"}]}'
+pnpm typecheck
+pnpm test
+pnpm build
+npm pack --dry-run
 ```
-
-Projects are created under `projects/` with all required files. Hosted Siforge ready-sites are built under `readysites/ready-sites/` and served from `http://localhost:3000/ready-sites/<project-name>/`.
-
-## 6. Troubleshooting
-
-| Problem | Solution |
-|---------|----------|
-| `pnpm run dev` fails with "IGNORED_BUILDS" | Run `pnpm approve-builds` in that directory |
-| Ollama unreachable | Check `ollama serve` is running: `curl http://localhost:11434` |
-| Port already in use | `lsof -i :PORT_NUMBER` to find the process, then `kill PID` |
-| Nest/Next won't start | `cd readysites/nest && pnpm install --ignore-workspace && pnpm approve-builds @nestjs/core unrs-resolver` |
-| Nuxt won't install | Do NOT use `--ignore-workspace` — it needs its own `pnpm-workspace.yaml` |
-| AI responses are slow | Ollama is loading the model — first call takes 1-5 min on CPU |
-
-## 7. Key Credentials & Accounts
-
-| Service | Location |
-|---------|----------|
-| GitHub token | `~/.gemini/antigravity/mcp_config.json` |
-| Ollama | Local only, no auth needed |
-| npm (@waelio scope) | `npm whoami` to check, `npm login` to refresh |
-
-## 8. GitHub Repository
-
-- **Repo:** https://github.com/waelio/builder
-- **Owner:** waelio (Wael Wahbeh)
-- **License:** GPL-3.0-or-later
-- **Published packages:** `@waelio/agent` on npm
-
-## 9. Contact
-
-- **Wael Wahbeh** — wahbehw@gmail.com / wahbehw@me.com
-- **Website:** https://waelio.com

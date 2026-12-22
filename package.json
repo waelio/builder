@@ -1,11 +1,29 @@
 {
   "name": "@waelio/builder",
-  "version": "0.1.2",
-  "description": "Utilising all the tools to build websites, according to blueprints",
+  "version": "1.0.0",
+  "description": "Local-LLM MCP server & CLI coding agent for Ollama, LM Studio, and llama.cpp — offload code generation, reviews, refactors, tests, and edits locally.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ollama",
+    "local-llm",
+    "lm-studio",
+    "llama-cpp",
+    "coding-agent",
+    "cursor",
+    "claude-desktop",
+    "vscode",
+    "code-review",
+    "refactor",
+    "ai-tools",
+    "cli",
+    "typescript"
+  ],
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "bin": {
-    "waelio-builder": "dist/src/index.js",
+    "waelio-builder": "dist/src/cli.js",
     "waelio-builder-mcp": "dist/src/mcp-server.js",
     "waelio-builder-mcp-http": "dist/src/mcp-server-http.js",
     "waelio-builder-agent": "dist/src/agent-server.js",
@@ -14,12 +32,13 @@
   "files": [
     "dist",
     "templates",
-    "readysites",
     "public"
   ],
   "scripts": {
-    "build": "npx tsc",
+    "build": "tsc",
     "prepublishOnly": "npm run build",
+    "cli": "tsx src/cli.ts",
+    "doctor": "tsx src/cli.ts doctor",
     "dev": "tsx watch src/index.ts",
     "mcp:dev": "tsx watch src/mcp-server.ts",
     "mcp": "node dist/src/mcp-server.js",
@@ -41,6 +60,14 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "express": "^4.21.0"
+  },
+  "peerDependencies": {
+    "@waelio/agent": ">=0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@waelio/agent": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/express": "^5.0.0",

@@ -1,225 +1,46 @@
 # @waelio/builder
 
-Utilising all the tools to build websites, according to blueprints.
+[![npm version](https://img.shields.io/npm/v/@waelio/builder.svg)](https://www.npmjs.com/package/@waelio/builder)
+[![CI](https://github.com/waelio/builder/actions/workflows/ci.yml/badge.svg)](https://github.com/waelio/builder/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
 
-## Architecture
+**Local-LLM MCP server & CLI coding agent for Ollama, LM Studio, llama.cpp, and vLLM.**
 
-The builder repo contains:
-
-- **Builder Server** — Express webhook server + UI that scaffolds projects from blueprint payloads and hosts generated Siforge ready-sites
-- **Readysites** — Five framework-specific starter templates (Nest, Next, Nitro, Nuxt, PHP/Laravel)
-- **Agent Server** — MCP-compatible agent launcher using `@waelio/agent` backed by Ollama
-
-## Quick Start
-
-### Install dependencies
-
-```bash
-pnpm install
-```
-
-### Run the builder server
-
-```bash
-pnpm dev
-```
-
-### Build for production
-
-```bash
-pnpm build
-pnpm start
-```
-
-### Start the MCP server
-
-```bash
-pnpm mcp
-```
-
-### Start the local agent UI
-
-```bash
-pnpm agent
-```
-
-### Useful development commands
-
-```bash
-pnpm mcp:dev
-pnpm agent:dev
-pnpm coder:dev
-pnpm typecheck
-pnpm test
-```
-
-### Start Ollama with GPU
-
-For optimal performance, start Ollama with GPU acceleration enabled:
-
-```bash
-# Use GPU (macOS Metal, NVIDIA CUDA, AMD ROCm)
-OLLAMA_NUM_GPU=1 ollama serve
-
-# Or use all GPUs if you have multiple
-OLLAMA_NUM_GPU=-1 ollama serve
-```
-
-## Available Scripts
-
-| Script           | Description                                         |
-| ---------------- | --------------------------------------------------- |
-| `pnpm dev`       | Start dev server with hot-reload (tsx)              |
-| `pnpm build`     | Compile TypeScript to `dist/`                       |
-| `pnpm start`     | Run compiled production build                       |
-| `pnpm clean`     | Remove `dist/` directory                            |
-| `pnpm mcp`       | Run the compiled MCP server                         |
-| `pnpm mcp:dev`   | Run the MCP server from source with watch           |
-| `pnpm agent`     | Run the compiled agent backend server               |
-| `pnpm agent:dev` | Run the agent backend server from source with watch |
-| `pnpm coder:dev` | Run the local coder from source with watch          |
-
-## Readysites
-
-Each readysite is an independent project under `readysites/`. They have their own `package.json` and dependencies.
-
-### Starting All Readysites
-
-```bash
-# Install each project's dependencies first (one-time)
-cd readysites/nest  && pnpm install --ignore-workspace && pnpm approve-builds @nestjs/core unrs-resolver
-cd readysites/next  && pnpm install --ignore-workspace && pnpm approve-builds sharp unrs-resolver
-cd readysites/nuxt  && pnpm install  # uses its own pnpm-workspace.yaml with catalogs
-cd readysites/nitro && pnpm install --ignore-workspace
-
-# Start all on separate ports
-PORT=3000 pnpm run dev                                              # Builder
-cd readysites/nest  && PORT=3001 pnpm run start:dev                 # Nest
-cd readysites/next  && npx next dev -p 3002                         # Next
-cd readysites/nuxt  && npx nuxt dev --port 3003                     # Nuxt
-cd readysites/nitro && npx nitro dev --port 3004                    # Nitro
-```
-
-### Port Map
-
-| Service | Port | URL                   | Framework          |
-| ------- | ---- | --------------------- | ------------------ |
-| Builder | 3000 | http://localhost:3000 | Express + tsx      |
-| Nest    | 3001 | http://localhost:3001 | NestJS 11          |
-| Next    | 3002 | http://localhost:3002 | Next.js 16 (Turbo) |
-| Nuxt    | 3003 | http://localhost:3003 | Nuxt 4 + Vite 8    |
-| Nitro   | 3004 | http://localhost:3004 | Nitro 2            |
-| Agent   | 3005 | http://localhost:3005 | @waelio/agent PWA  |
-| PHP     | 8000 | http://localhost:8000 | Laravel (Docker)   |
-
-### PHP / Laravel (Docker)
-
-The PHP readysite runs via Docker Compose:
-
-```bash
-cd readysites/php/agent-app
-docker compose up -d    # Starts PHP-FPM + Nginx on port 8000
-```
-
-## Blueprint Webhook API
-
-### `POST /webhooks/blueprints`
-
-Scaffolds one or more projects from a blueprint payload and builds hosted ready-site artifacts under `readysites/ready-sites/`.
-
-**Request:**
-
-```json
-{
-  "projects": [{ "name": "my-app" }, { "name": "dashboard" }]
-}
-```
-
-**Response (202):**
-
-```json
-{
-  "message": "Blueprint accepted",
-  "projects": ["/path/to/projects/my-app", "/path/to/projects/dashboard"],
-  "sites": [
-    {
-      "name": "my-app",
-      "projectPath": "/path/to/projects/my-app",
-      "readySitePath": "/path/to/readysites/ready-sites/my-app",
-      "url": "http://localhost:3000/ready-sites/my-app/"
-    }
-  ]
-}
-```
-
-The webhook also accepts Siteforge-style single-site payloads when `projects`
-is omitted. The first non-empty value from `project.name`, `project.title`,
-`site.name`, `site.site_name`, `site.domain`, `site_name`, or `siteName` is
-used as the project name.
-
-Each scaffolded project gets:
-
-- Template files from `templates/project-template/`
-- `gent.md` — agent scaffold descriptor
-- `waelio.tools.json` — CLI tools configuration
-- Required files: `ABOUT`, `CONTACT`, `CASL.AUTH`, `MONGODB`, `ORM`, `SEO`
-- A hosted Siforge ready-site at `/ready-sites/<project-name>/`
-
-## Agent PWA Server (HTTP)
-
-The `waelio-agent-server.js` serves the `@waelio/agent` PWA and acts as a backend adapter between the agent's web-based chat UI and your local Ollama instance.
-
-- **Serves the `@waelio/agent` PWA** as static files on port `3005`.
-- **Translates `/run_sse` requests** into Ollama `/api/chat` calls.
-- **Lists available Ollama models** via `/models` → Ollama `/api/tags`.
-
-To start the PWA backend standalone:
-
-```bash
-AGENT_PORT=3005 node waelio-agent-server.js
-```
-
-Then open `http://localhost:3005` in your browser to chat with the agent UI.
+Offload code generation, reviews, refactors, test writing, project search, and autonomous local edits from **Claude Desktop, Cursor, VS Code, or Windsurf** to your own local models — save cloud AI credits, work offline, and keep proprietary code on your machine.
 
 ---
 
-## Model Context Protocol (MCP) Server
+## Why `@waelio/builder`?
 
-The actual Model Context Protocol (MCP) server runs on stdio transport and exposes project scaffolding and Ollama generation tools directly to AI clients like Cursor or Claude Desktop.
+- **Works with any local LLM server** — native **Ollama** support plus **any OpenAI-compatible server** (LM Studio, `llama-server`, vLLM, Jan, OpenWebUI) with zero extra dependencies.
+- **13 MCP tools over stdio or Streamable HTTP** — drop into Claude Desktop, Cursor, VS Code, or run as a shared local HTTP daemon.
+- **Safe by default** — `run_task` defaults to `dryRun: true` with **unified diff previews**; applying edits blocks path traversal (`../`), absolute paths, and `.git/` writes.
+- **Respects `.gitignore`** — project scanning and search skip lockfiles, build directories, and ignored paths across 35+ file types.
+- **Built-in `doctor` command** — checks your local backend in 1 second and prints a ready-to-paste MCP config snippet.
 
-### Configuration for AI Clients (Claude Desktop / Cursor)
+---
 
-To register this MCP server, add the following to your `mcp_config.json` (or `claude_desktop_config.json`):
+## 30-Second Quick Start
 
-#### 1. Local Development (Absolute Path)
+### 1. Check your local LLM setup
 
-```json
-{
-  "mcpServers": {
-    "waelio-builder": {
-      "command": "node",
-      "args": [
-        "/Users/waelio/Code/GitHub/waelio/builder/dist/src/mcp-server.js"
-      ],
-      "env": {
-        "OLLAMA_URL": "http://127.0.0.1:11434",
-        "OLLAMA_MODEL": "qwen3:8b"
-      }
-    }
-  }
-}
+```bash
+npx -y @waelio/builder doctor
 ```
 
-#### 2. Via NPM (Global Command)
+This checks Node.js, pings Ollama (or your `OPENAI_BASE_URL`), verifies your default model, and prints a ready-to-paste MCP config for your editor.
 
-Once published or globally linked, you can run the binary directly:
+### 2. Connect to Claude Desktop, Cursor, or Windsurf (stdio MCP)
+
+Add this to your MCP config (`claude_desktop_config.json`, `~/.cursor/mcp.json`, or workspace `.vscode/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "waelio-builder": {
       "command": "npx",
-      "args": ["-y", "@waelio/builder", "waelio-builder-mcp"],
+      "args": ["-y", "@waelio/builder", "mcp"],
       "env": {
         "OLLAMA_URL": "http://127.0.0.1:11434",
         "OLLAMA_MODEL": "qwen3:8b"
@@ -229,40 +50,140 @@ Once published or globally linked, you can run the binary directly:
 }
 ```
 
-## Project Structure
+#### Using LM Studio, llama.cpp, or vLLM instead of Ollama?
 
+Point `OPENAI_BASE_URL` at any OpenAI-compatible `/v1` endpoint:
+
+```json
+{
+  "mcpServers": {
+    "waelio-builder": {
+      "command": "npx",
+      "args": ["-y", "@waelio/builder", "mcp"],
+      "env": {
+        "OPENAI_BASE_URL": "http://127.0.0.1:1234/v1",
+        "LLM_MODEL": "qwen2.5-coder-7b-instruct"
+      }
+    }
+  }
+}
 ```
+
+### 3. Or run as a persistent Streamable HTTP MCP server
+
+```bash
+npx -y @waelio/builder mcp-http --port 57842
+```
+
+Then point your MCP client to `http://127.0.0.1:57842/mcp` (health endpoint at `http://127.0.0.1:57842/health` or `/health?check=1`).
+
+---
+
+## MCP Tools (13 Tools)
+
+| Tool | Purpose |
+| --- | --- |
+| `local_llm_health` | Check backend reachability, latency, provider, and whether the default model is installed |
+| `list_models` | List all installed models on Ollama or your OpenAI-compatible server |
+| `ask_ai` | Offload any prompt/question to your local model with optional system persona |
+| `generate_code` | Generate production code locally with optional surrounding code context |
+| `review_code` | Local code review focused on `security`, `performance`, `readability`, or `all` |
+| `refactor_code` | Refactor code locally toward explicit goals (DRY, extract pure helpers, etc.) |
+| `explain_code` | Plain-English explanation of code, edge cases, and patterns |
+| `write_tests` | Generate unit tests locally (`vitest`, `jest`, `pytest`, etc.) |
+| `plan_project` | Produce a structured architecture & implementation plan locally |
+| `read_project` | Scan a project directory (`.gitignore`-aware) and return its tree + optional contents |
+| `search_project` | Fast literal or regex search across a project with `file:line` matches (no LLM call) |
+| `run_task` | Autonomous local coding agent: returns unified diffs when `dryRun: true` (default) or safely writes inside `projectDir` when `dryRun: false` |
+| `scaffold_project` | Scaffold a blueprint project directory and static ready-site preview |
+
+---
+
+## CLI Usage
+
+```bash
+# Diagnostics + copy-paste MCP config
+npx -y @waelio/builder doctor
+npx -y @waelio/builder doctor --json
+
+# List local models
+npx -y @waelio/builder models
+
+# Start MCP server (stdio or Streamable HTTP)
+npx -y @waelio/builder mcp
+npx -y @waelio/builder mcp-http --port 57842 --host 127.0.0.1
+
+# Autonomous local coding agent (with unified diff preview & confirmation)
+npx -y @waelio/builder code "Add input validation to src/routes/users.ts"
+npx -y @waelio/builder code --task tasks/refactor.md
+npx -y @waelio/builder code --interactive --model qwen3:8b
+
+# Optional HTTP AI & blueprint server
+npx -y @waelio/builder serve --port 3000
+```
+
+Global install option:
+
+```bash
+npm install -g @waelio/builder
+waelio-builder doctor
+waelio-coder --interactive
+```
+
+---
+
+## Supported Local Backends & Environment Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LLM_PROVIDER` | auto-detected | Force `ollama` or `openai` (auto-selects `openai` when `OPENAI_BASE_URL` is set) |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama API base URL (`http://` or `https://`) |
+| `OLLAMA_MODEL` | `qwen3:8b` | Default Ollama model |
+| `OPENAI_BASE_URL` | `http://127.0.0.1:1234/v1` | OpenAI-compatible base URL (LM Studio, llama.cpp, vLLM, Jan) |
+| `LLM_MODEL` | *(falls back to `OLLAMA_MODEL`)* | Default model for any provider |
+| `LLM_API_KEY` | *(optional)* | Bearer token if your local/remote OpenAI-compatible server requires auth |
+| `LLM_TIMEOUT_MS` | `600000` | Request timeout in milliseconds (default 10 min for CPU inference) |
+| `WAELIO_MCP_PORT` | `57842` | Port for `mcp-http` |
+| `WAELIO_MCP_HOST` | `127.0.0.1` | Host interface for `mcp-http` |
+| `PORT` | `3000` | Port for `serve` (Express AI + Blueprint API) |
+| `PROJECT_ROOT` | `process.cwd()` | Working directory for `waelio-coder` |
+
+---
+
+## Development
+
+```bash
+pnpm install
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+### Repository Layout
+
+```text
 builder/
 ├── src/
-│   ├── index.ts              # Express server + webhook endpoint
-│   └── project-scaffold.ts   # Project scaffolding logic
-├── dist/                     # Compiled JS output (gitignored)
-├── public/
-│   └── index.html            # Builder UI
-├── templates/
-│   └── project-template/     # Base template for scaffolded projects
-├── readysites/
-│   ├── nest/                 # NestJS starter
-│   ├── next/                 # Next.js starter
-│   ├── nitro/                # Nitro starter
-│   ├── nuxt/                 # Nuxt 4 starter
-│   └── php/                  # Laravel + Docker starter
-├── waelio-agent-server.js    # MCP agent launcher (Ollama)
-├── package.json
-└── tsconfig.json
+│   ├── ai.ts                 # Unified Ollama + OpenAI-compatible LLM client (native fetch)
+│   ├── workspace.ts          # .gitignore-aware scanner, search, path-traversal guard, unified diffs
+│   ├── mcp-core.ts           # Shared MCP server & 13 tool definitions/handlers
+│   ├── mcp-server.ts         # Stdio MCP transport entry point
+│   ├── mcp-server-http.ts    # Streamable HTTP MCP transport + /health endpoint
+│   ├── cli.ts                # Unified `waelio-builder` CLI (mcp, mcp-http, doctor, models, code, serve)
+│   ├── coder.ts              # Interactive & single-shot local coding agent (`waelio-coder`)
+│   ├── index.ts              # Express HTTP AI API & blueprint webhook server
+│   ├── project-scaffold.ts   # Blueprint scaffolding helpers
+│   ├── agent-server.ts       # Optional @waelio/agent PWA adapter
+│   ├── types.ts              # Strict TypeScript interfaces
+│   └── utils.ts              # Shared error helpers
+├── tests/e2e/                # Vitest E2E suite (offline stub servers, zero network deps)
+├── templates/                # Base blueprint project template
+├── public/                   # Blueprint generator web UI
+└── readysites/               # Optional framework starters (excluded from npm tarball)
 ```
 
-## Environment Variables
-
-| Variable              | Default                  | Description              |
-| --------------------- | ------------------------ | ------------------------ |
-| `PORT`                | `3000`                   | Builder server port      |
-| `WAELIO_BUILDER_ROOT` | `process.cwd()`          | Override repo root path  |
-| `WAELIO_BUILDER_URL`  | `http://localhost:3000`  | Public builder URL for MCP ready-site links |
-| `WAELIO_MODEL`        | `ollama`                 | Agent model backend      |
-| `OLLAMA_URL`          | `http://127.0.0.1:11434` | Ollama API endpoint      |
-| `OLLAMA_MODEL`        | `llama3:70b`             | Model to use with Ollama |
+---
 
 ## License
 
-GPL-3.0-or-later
+[MIT](LICENSE)

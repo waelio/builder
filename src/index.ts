@@ -73,11 +73,12 @@ app.post('/webhooks/blueprints', (req: Request, res: Response): void => {
 
 // ── AI endpoints (powered by local Ollama) ────────────────────
 
-/** List available Ollama models */
+/** List available local LLM models */
 app.get('/ai/models', async (_req: Request, res: Response) => {
   try {
     const models = await ai.listModels();
-    res.json({ models, default: process.env.OLLAMA_MODEL || 'qwen3:8b' });
+    const config = ai.getProviderConfig();
+    res.json({ models, default: config.defaultModel, provider: config.provider });
   } catch (err: unknown) {
     const message = getErrorMessage(err);
     res.status(502).json({ error: message });
@@ -93,10 +94,9 @@ app.post('/ai/generate', async (req: Request, res: Response) => {
   }
   try {
     const code = await ai.generateCode(description, language, model);
-    res.json({ code, model: model || process.env.OLLAMA_MODEL || 'qwen3:8b' });
+    res.json({ code, model: model || ai.getProviderConfig().defaultModel });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(502).json({ error: message });
+    res.status(502).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -109,10 +109,9 @@ app.post('/ai/review', async (req: Request, res: Response) => {
   }
   try {
     const review = await ai.reviewCode(code, language, model);
-    res.json({ review, model: model || process.env.OLLAMA_MODEL || 'qwen3:8b' });
+    res.json({ review, model: model || ai.getProviderConfig().defaultModel });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(502).json({ error: message });
+    res.status(502).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -125,10 +124,9 @@ app.post('/ai/plan', async (req: Request, res: Response) => {
   }
   try {
     const plan = await ai.planProject(description, model);
-    res.json({ plan, model: model || process.env.OLLAMA_MODEL || 'qwen3:8b' });
+    res.json({ plan, model: model || ai.getProviderConfig().defaultModel });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(502).json({ error: message });
+    res.status(502).json({ error: getErrorMessage(err) });
   }
 });
 
@@ -141,24 +139,26 @@ app.post('/ai/ask', async (req: Request, res: Response) => {
   }
   try {
     const answer = await ai.ask(question, context, model);
-    res.json({ answer, model: model || process.env.OLLAMA_MODEL || 'qwen3:8b' });
+    res.json({ answer, model: model || ai.getProviderConfig().defaultModel });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    res.status(502).json({ error: message });
+    res.status(502).json({ error: getErrorMessage(err) });
   }
 });
 
-let serverInstance: http.Server | undefined;
-if (require.main === module) {
-  serverInstance = app.listen(port, () => {
-    console.log(
-      `Builder listening on http://localhost:${port}`
-    );
+export function startBuilderServer(customPort?: number): http.Server {
+  const listenPort = customPort ?? Number(process.env.PORT || 3000);
+  const config = ai.getProviderConfig();
+  return app.listen(listenPort, () => {
+    console.log(`Builder listening on http://localhost:${listenPort}`);
     console.log(
       `  AI endpoints: /ai/models, /ai/generate, /ai/review, /ai/plan, /ai/ask`
     );
     console.log(
-      `  Ollama: ${process.env.OLLAMA_URL || 'http://127.0.0.1:11434'} (model: ${process.env.OLLAMA_MODEL || 'qwen3:8b'})`
+      `  Backend: ${config.provider} @ ${config.baseUrl} (model: ${config.defaultModel})`
     );
   });
+}
+
+if (require.main === module) {
+  startBuilderServer(port);
 }
