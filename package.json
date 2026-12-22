@@ -1,6 +1,7 @@
 {
   "name": "@waelio/builder",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "mcpName": "io.github.waelio/builder",
   "description": "Local-LLM MCP server & CLI coding agent for Ollama, LM Studio, and llama.cpp — offload code generation, reviews, refactors, tests, and edits locally.",
   "keywords": [
     "mcp",

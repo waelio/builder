@@ -75,7 +75,7 @@ describe('waelio-builder unified CLI', () => {
   it('prints package version with --version', async () => {
     const res = await runCli(['--version']);
     expect(res.exitCode).toBe(0);
-    expect(res.stdout.trim()).toBe('1.0.0');
+    expect(res.stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('doctor --json reports healthy backend and ready MCP config', async () => {

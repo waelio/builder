@@ -19,7 +19,7 @@ import {
 } from './workspace';
 
 export const MCP_SERVER_NAME = 'waelio-builder-mcp';
-export const MCP_SERVER_VERSION = '1.0.0';
+export const MCP_SERVER_VERSION = '1.0.1';
 
 export const MCP_TOOLS: Tool[] = [
   {

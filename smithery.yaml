@@ -1,0 +1,43 @@
+# Smithery.ai configuration — https://smithery.ai/docs/config
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      ollamaUrl:
+        type: string
+        title: "Ollama URL"
+        default: "http://127.0.0.1:11434"
+        description: "Local Ollama server endpoint (ignored if openaiBaseUrl is set)"
+      ollamaModel:
+        type: string
+        title: "Default Model"
+        default: "qwen3:8b"
+        description: "Model name to use with Ollama or your OpenAI-compatible server"
+      openaiBaseUrl:
+        type: string
+        title: "OpenAI-Compatible Base URL (Optional)"
+        description: "Set for LM Studio, llama.cpp, vLLM, or Jan (e.g. http://127.0.0.1:1234/v1)"
+      llmApiKey:
+        type: string
+        title: "API Key (Optional)"
+        description: "Optional Bearer token for authenticated OpenAI-compatible endpoints"
+  commandFunction: |-
+    (config) => {
+      const env = {};
+      if (config.ollamaUrl) env.OLLAMA_URL = config.ollamaUrl;
+      if (config.ollamaModel) {
+        env.OLLAMA_MODEL = config.ollamaModel;
+        env.LLM_MODEL = config.ollamaModel;
+      }
+      if (config.openaiBaseUrl) env.OPENAI_BASE_URL = config.openaiBaseUrl;
+      if (config.llmApiKey) env.LLM_API_KEY = config.llmApiKey;
+      return {
+        command: 'node',
+        args: ['dist/src/mcp-server.js'],
+        env
+      };
+    }
+  exampleConfig:
+    ollamaUrl: "http://127.0.0.1:11434"
+    ollamaModel: "qwen3:8b"
